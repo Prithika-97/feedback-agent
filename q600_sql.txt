@@ -1,0 +1,69 @@
+select a.*
+from 
+(select main.topicname 'Topic Name', main.classname 'Class Name', main.instructor, main.Responses, main.student as Name, main.email, main.submit_date,
+
+ main.hubspot_id,
+ main.student_url,
+ main.candidate_url,
+
+ main.q3 'Did you find the content relevant?',
+ main.q4 'Please rate the speaker on knowledge', main.q5 'Please rate the speaker on teaching skills.', main.cohort, 
+ main.q1 'Was the session interactive?', main.q2 'Were all your questions addressed?', ((main.q1+main.q2+main.q3+main.q4+main.q5)/5.00) as overall_average,
+ case when (main.topicname like 'Sorting Algorithms%' or main.topicname like 'Trees and its Variants%' or main.topicname like 'Graphs and its Variants%' or main.topicname like 'Recursion%' or main.topicname like 'Dynamic Programming%' or main.topicname like 'Scalable Systems%') then 'Technical'
+      when main.topicname like 'Behavioral Interviews%' or main.topicname like 'Offer Negotiation and%' or main.topicname like 'Interview Success%' then 'Career Skills' else 'Domain' end as class_type 
+from
+(select learning_topic.name as topicname, resources_class.instructor_id, concat(authentication_user.first_name, " ", authentication_user.last_name) as instructor, learning_cohort.name as cohort,
+resources_scheduledactivityforcohort.topic_activity_id, resources_class.name as classname, video_call_videocall.id as videoid, video_call_videocall.scheduled_activity_for_cohort_id, video_call_zoompollanswer.name as student, Date(video_call_zoompollanswer.date_time) as submit_date, video_call_zoompollanswer.video_call_id as vid,
+resources_class.topic_id as tid,
+row_number() over(partition by Date(video_call_zoompollanswer.date_time), learning_topic.name) as Responses,
+
+ic.hubspot_id,
+CONCAT('https://uplevel.interviewkickstart.com/update_student/', student.id, '/') AS student_url,
+CONCAT('https://uplevel.interviewkickstart.com/update_interested_candidate/', ic.id, '/') AS candidate_url,
+
+max(case when question = 'Was the session interactive?' then substr(answer,1,1)*1 else null end) as q1,
+max(case when question = 'Were all your questions addressed?' then substr(answer,1,1)*1 else null end) as q2,
+max(case when question = 'Did you find the content relevant?' then substr(answer,1,1)*1 else null end) as q3,
+max(case when question = 'Please rate the speaker on knowledge' then substr(answer,1,1)*1 else null end) as q4, 
+max(case when question = 'Please rate the speaker on teaching skills.' then substr(answer,1,1)*1 else null end) as q5,
+video_call_zoompollanswer.email
+
+from video_call_zoompollanswer
+join video_call_videocall
+on video_call_zoompollanswer.video_call_id = video_call_videocall.id
+join resources_scheduledactivityforcohort on video_call_videocall.scheduled_activity_for_cohort_id = resources_scheduledactivityforcohort.id
+join learning_topicactivity on learning_topicactivity.id = resources_scheduledactivityforcohort.topic_activity_id
+join learning_topic on learning_topicactivity.topic_id = learning_topic.id
+join resources_class on resources_class.id = resources_scheduledactivityforcohort.resource_id
+join authentication_user on authentication_user.id = resources_class.instructor_id
+join student_student student on student.user_id = video_call_zoompollanswer.user_id
+
+-- ⭐ NEW JOIN TO GET STUDENT'S HUBSPOT_ID ⭐
+left join agreement_interestedcandidate ic 
+on ic.id = student.interested_candidate_id
+-- ⭐ END NEW JOIN ⭐
+
+left join agreement_interestedcandidateprogram 
+on agreement_interestedcandidateprogram.interested_candidate_id = student.interested_candidate_id
+join learning_cohort on learning_cohort.id = agreement_interestedcandidateprogram.cohort_id
+
+where {{Class}}
+and {{Topic}}
+[[ and date(video_call_zoompollanswer.date_time) >= {{from_Date}} ]]
+[[ and date(video_call_zoompollanswer.date_time) <= {{to_Date}} ]]
+[[ and date(video_call_zoompollanswer.date_time) = {{Date}} ]]
+[[ and concat(authentication_user.first_name, " ", authentication_user.last_name) like concat({{Instructor}},'%') ]]
+[[ and video_call_zoompollanswer.name like concat({{student_name}},'%') ]]
+[[ and learning_cohort.name = {{Cohort}} ]]
+
+group by video_call_zoompollanswer.name, Date(video_call_zoompollanswer.date_time)
+order by Date(video_call_zoompollanswer.date_time)) main
+
+where main.q1 is not null
+and main.q2 is not null 
+and main.q3 is not null 
+and main.q4 is not null 
+and main.q5 is not null) a
+
+where 1=1
+[[ and a.class_type like concat({{Class_Type}},'%') ]]

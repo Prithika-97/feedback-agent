@@ -1,0 +1,17 @@
+# Secrets & live sessions
+.env
+ik_session.json
+
+# Generated output (student names / emails)
+reachout_out/
+*.eml
+*.csv
+
+# Input data
+*.xlsx
+
+# Python
+.venv/
+.venv-1/
+__pycache__/
+*.pyc
